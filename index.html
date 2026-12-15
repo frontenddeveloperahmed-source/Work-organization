@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>خزنة المشاريع الخاصة | Firebase Auth & Cloud Vault</title>
+
+  <!-- Google Fonts: Cairo & Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Custom Geometric Shield + Code Brackets SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%233B82F6'/%3E%3Cstop offset='100%25' stop-color='%2310B981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M32 4L10 13v17c0 14.5 9.4 27.9 22 32 12.6-4.1 22-17.5 22-32V13L32 4z' fill='%230F172A' stroke='url(%23g)' stroke-width='4'/%3E%3Cpath d='M25 24l-7 8 7 8M39 24l7 8-7 8M34 21l-4 22' stroke='%233B82F6' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ==================== 1. شاشة تسجيل الدخول عبر Firebase Authentication ==================== -->
+  <section id="vault-screen" class="vault-overlay" aria-label="شاشة تسجيل الدخول السحابية">
+    <div class="vault-card">
+      <div class="vault-logo">
+        <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+          <defs>
+            <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3B82F6" />
+              <stop offset="100%" stop-color="#10B981" />
+            </linearGradient>
+          </defs>
+          <path d="M32 4L10 13v17c0 14.5 9.4 27.9 22 32 12.6-4.1 22-17.5 22-32V13L32 4z" fill="rgba(59, 130, 246, 0.12)" stroke="url(#shieldGrad)" stroke-width="3.5" />
+          <path d="M25 24l-7 8 7 8M39 24l7 8-7 8M34 21l-4 22" stroke="#3B82F6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+        </svg>
+      </div>
+
+      <h1 class="vault-title">خزنة المشاريع المشفرة</h1>
+      <p class="vault-subtitle">
+        الدخول حصري للحساب المضاف في <strong>Firebase Authentication</strong>. تُستخدم كلمة مرورك لاشتقاق مفتاح تشفير <strong>AES-256-GCM</strong> محلياً قبل المزامنة مع السحابة.
+      </p>
+
+      <form id="vault-form" class="vault-form" novalidate>
+        <div class="form-group">
+          <label for="owner-email">البريد الإلكتروني للحساب (Email)</label>
+          <input
+            type="email"
+            id="owner-email"
+            dir="ltr"
+            placeholder="name@example.com"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="master-password">كلمة المرور (Password)</label>
+          <div class="password-wrapper">
+            <input
+              type="password"
+              id="master-password"
+              dir="ltr"
+              placeholder="أدخل كلمة المرور المسجلة في Firebase..."
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" id="toggle-password-btn" class="icon-btn" title="إظهار/إخفاء كلمة المرور" aria-label="إظهار كلمة المرور">
+              👁️
+            </button>
+          </div>
+          <small class="form-hint">التسجيل العام معطل. يمكنك إدارة الحساب وكلمة المرور من لوحة Firebase أو من إعدادات الخزنة بالداخل.</small>
+        </div>
+
+        <div id="vault-error" class="error-banner hidden" role="alert"></div>
+
+        <button type="submit" id="unlock-vault-btn" class="btn btn-primary btn-block">
+          <span>تسجيل الدخول وفك التشفير</span>
+          <span class="btn-icon">🔐</span>
+        </button>
+      </form>
+
+      <div class="vault-footer">
+        <span class="security-badge">🔥 Firebase Auth + Firestore</span>
+        <span class="security-badge">🔒 AES-256-GCM Zero-Knowledge</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. واجهة التطبيق الرئيسية (Main SPA Dashboard) ==================== -->
+  <div id="app-shell" class="app-shell hidden">
+    
+    <!-- الشريط العلوي (Top Navigation Bar) -->
+    <header class="navbar">
+      <div class="navbar-brand">
+        <svg viewBox="0 0 64 64" width="38" height="38" aria-hidden="true">
+          <defs>
+            <linearGradient id="navShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3B82F6" />
+              <stop offset="100%" stop-color="#10B981" />
+            </linearGradient>
+          </defs>
+          <path d="M32 4L10 13v17c0 14.5 9.4 27.9 22 32 12.6-4.1 22-17.5 22-32V13L32 4z" fill="rgba(59, 130, 246, 0.15)" stroke="url(#navShieldGrad)" stroke-width="4" />
+          <path d="M25 24l-7 8 7 8M39 24l7 8-7 8M34 21l-4 22" stroke="#3B82F6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+        </svg>
+        <div>
+          <span class="brand-name">خزنة المشاريع</span>
+          <span class="brand-tag" id="logged-user-email">Firebase Cloud Vault</span>
+        </div>
+      </div>
+
+      <!-- التبديل الصارم بين مساحتي العمل -->
+      <nav class="workspace-switcher" role="tablist" aria-label="مساحات العمل المعزولة">
+        <button
+          type="button"
+          role="tab"
+          id="nav-portfolio"
+          class="workspace-tab active"
+          data-workspace="portfolio"
+          aria-selected="true"
+        >
+          <span class="tab-icon">🚀</span>
+          <span>مشاريع العرض والتواصل الاجتماعي</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          id="nav-clients"
+          class="workspace-tab"
+          data-workspace="clients"
+          aria-selected="false"
+        >
+          <span class="tab-icon">💼</span>
+          <span>مساحة العمل ومشاريع العملاء</span>
+        </button>
+      </nav>
+
+      <!-- أدوات التحكم العلوية -->
+      <div class="navbar-actions">
+        <div id="sync-indicator" class="sync-badge" title="حالة المزامنة السحابية والتشفير">
+          <span class="status-dot online"></span>
+          <span id="sync-text">متصل ومشفر</span>
+        </div>
+
+        <button type="button" id="open-change-pwd-btn" class="btn btn-ghost btn-sm" title="تغيير كلمة مرور الحساب في Firebase وإعادة تشفير البيانات">
+          <span>تغيير كلمة المرور</span>
+          <span>🔑</span>
+        </button>
+
+        <button type="button" id="theme-toggle-btn" class="btn btn-ghost icon-only" title="تبديل المظهر (داكن/فاتح)" aria-label="تبديل المظهر">
+          ☀️
+        </button>
+
+        <button type="button" id="lock-vault-btn" class="btn btn-danger-outline btn-sm" title="تسجيل الخروج من Firebase وقفل الخزنة">
+          <span>خروج وقفل</span>
+          <span>🔒</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="main-container">
+
+      <!-- =========================================================================
+           القسم الأول: مشاريع العرض والتواصل الاجتماعي (Portfolio & Social Showcase)
+           ========================================================================= -->
+      <section id="section-portfolio" class="workspace-view active" aria-labelledby="nav-portfolio">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">مشاريع العرض والتواصل الاجتماعي</h2>
+            <p class="section-desc">مساحة مخصصة للمشاريع الشخصية والتجريبية المعدة للنشر العام وبناء معرض الأعمال (Portfolio).</p>
+          </div>
+          <button type="button" id="open-portfolio-modal-btn" class="btn btn-primary">
+            <span>+ إضافة مشروع عرض جديد</span>
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div class="stats-group">
+            <div class="stat-pill">
+              <span>قيد التنفيذ:</span>
+              <strong id="portfolio-inprogress-count" class="text-warning">0</strong>
+            </div>
+            <div class="stat-pill">
+              <span>مكتملة وجاهزة للعرض:</span>
+              <strong id="portfolio-completed-count" class="text-success">0</strong>
+            </div>
+          </div>
+
+          <div class="search-box">
+            <input type="search" id="portfolio-search" placeholder="ابحث في مشاريع العرض..." aria-label="بحث في مشاريع العرض" />
+          </div>
+        </div>
+
+        <div class="sub-tabs" role="tablist">
+          <button type="button" class="sub-tab active" data-target="portfolio-inprogress-pane">
+            ⏳ مشاريع لم يتم الانتهاء منها
+          </button>
+          <button type="button" class="sub-tab" data-target="portfolio-completed-pane">
+            ✅ مشاريع تم الانتهاء منها
+          </button>
+        </div>
+
+        <div id="portfolio-inprogress-pane" class="tab-pane active">
+          <div id="portfolio-inprogress-grid" class="projects-grid"></div>
+        </div>
+
+        <div id="portfolio-completed-pane" class="tab-pane hidden">
+          <div id="portfolio-completed-grid" class="projects-grid"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================================
+           القسم الثاني: مساحة العمل ومشاريع العملاء (Client Work Workspace)
+           ========================================================================= -->
+      <section id="section-clients" class="workspace-view hidden" aria-labelledby="nav-clients">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">مساحة العمل ومشاريع العملاء</h2>
+            <p class="section-desc">بيئة معزولة ومشفرة بالكامل لإدارة طلبات العملاء المدفوعة، بيانات التواصل، والمواصفات الدقيقة.</p>
+          </div>
+          <button type="button" id="open-client-modal-btn" class="btn btn-primary">
+            <span>+ إضافة مشروع عميل جديد</span>
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div class="stats-group">
+            <div class="stat-pill">
+              <span>مشاريع عملاء نشطة:</span>
+              <strong id="clients-inprogress-count" class="text-warning">0</strong>
+            </div>
+            <div class="stat-pill">
+              <span>مشاريع عملاء مكتملة:</span>
+              <strong id="clients-completed-count" class="text-success">0</strong>
+            </div>
+          </div>
+
+          <div class="search-box">
+            <input type="search" id="clients-search" placeholder="ابحث باسم المشروع، العميل، أو رقم الهاتف..." aria-label="بحث في مشاريع العملاء" />
+          </div>
+        </div>
+
+        <div class="sub-tabs" role="tablist">
+          <button type="button" class="sub-tab active" data-target="clients-inprogress-pane">
+            🛠️ مشاريع العملاء قيد التنفيذ
+          </button>
+          <button type="button" class="sub-tab" data-target="clients-completed-pane">
+            📦 مشاريع العملاء المكتملة (الأرشيف)
+          </button>
+        </div>
+
+        <div id="clients-inprogress-pane" class="tab-pane active">
+          <div id="clients-inprogress-grid" class="projects-grid"></div>
+        </div>
+
+        <div id="clients-completed-pane" class="tab-pane hidden">
+          <div id="clients-completed-grid" class="projects-grid"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== 3. النوافذ المنبثقة المخصصة (Custom Modals) ==================== -->
+
+  <!-- Modal 1: إضافة / تعديل مشروع عرض (Section 1) -->
+  <div id="portfolio-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="portfolio-modal-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="portfolio-modal-title">إضافة مشروع عرض جديد</h3>
+        <button type="button" class="modal-close" data-close-modal="portfolio-modal" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="portfolio-form" class="modal-body" novalidate>
+        <input type="hidden" id="portfolio-edit-id" />
+        <div class="form-group">
+          <label for="portfolio-name">اسم المشروع <span class="required">*</span></label>
+          <input type="text" id="portfolio-name" placeholder="مثال: منصة تجارة إلكترونية متكاملة" required />
+        </div>
+        <div class="form-group">
+          <label for="portfolio-details">تفاصيل المشروع <span class="required">*</span></label>
+          <textarea id="portfolio-details" rows="4" placeholder="اكتب وصفاً واضحاً للتقنيات المستخدمة وفكرة المشروع..." required></textarea>
+        </div>
+        <div id="portfolio-form-error" class="error-banner hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="portfolio-modal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ المشروع</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: إضافة / تعديل مشروع عميل (Section 2) -->
+  <div id="client-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="client-modal-title">إضافة مشروع عميل جديد</h3>
+        <button type="button" class="modal-close" data-close-modal="client-modal" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="client-form" class="modal-body" novalidate>
+        <input type="hidden" id="client-edit-id" />
+        <div class="form-group">
+          <label for="client-project-name">اسم المشروع <span class="required">*</span></label>
+          <input type="text" id="client-project-name" placeholder="مثال: نظام حجز عيادات طبية" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="client-name">اسم العميل <span class="required">*</span></label>
+            <input type="text" id="client-name" placeholder="الاسم الكامل للعميل أو الشركة" required />
+          </div>
+          <div class="form-group">
+            <label for="client-phone">رقم التواصل / واتساب <span class="required">*</span></label>
+            <input type="tel" id="client-phone" dir="ltr" placeholder="+201000000000" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="client-details">تفاصيل المشروع بدقة <span class="required">*</span></label>
+          <textarea id="client-details" rows="5" placeholder="سجل جميع المتطلبات، الصفحات، الميزات المتفق عليها، وملاحظات التسليم..." required></textarea>
+        </div>
+        <div id="client-form-error" class="error-banner hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="client-modal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ مشروع العميل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: نافذة إتمام المشروع وإلزامية إدخال رابط GitHub / المعاينة -->
+  <div id="complete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="complete-modal-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="complete-modal-title">تأكيد الانتهاء من المشروع</h3>
+        <button type="button" class="modal-close" data-close-modal="complete-modal" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="complete-form" class="modal-body" novalidate>
+        <input type="hidden" id="complete-project-id" />
+        <input type="hidden" id="complete-workspace-type" />
+
+        <div class="info-callout">
+          <strong>شرط الإغلاق الإلزامي:</strong> لن يتم نقل المشروع إلى قائمة المشاريع المكتملة إلا بعد إرفاق رابط صالح للمستودع على <strong>GitHub</strong> أو رابط المعاينة النهائية.
+        </div>
+
+        <div class="form-group">
+          <label for="project-repo-url" id="complete-url-label">رابط المشروع على GitHub أو رابط المعاينة <span class="required">*</span></label>
+          <input
+            type="url"
+            id="project-repo-url"
+            dir="ltr"
+            placeholder="https://github.com/username/project-repo"
+            required
+          />
+          <small class="form-hint">يجب أن يبدأ الرابط ببروتوكول <code>https://</code> أو <code>http://</code> ويكون بصيغة صحيحة.</small>
+        </div>
+
+        <div id="complete-form-error" class="error-banner hidden"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="complete-modal">إلغاء</button>
+          <button type="submit" id="confirm-complete-btn" class="btn btn-success">
+            <span>تأكيد النقل للمكتملة</span>
+            <span>✅</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: نافذة تأكيد الحذف المخصصة -->
+  <div id="confirm-delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-box modal-sm">
+      <div class="modal-header">
+        <h3 id="delete-modal-title">تأكيد حذف المشروع</h3>
+        <button type="button" class="modal-close" data-close-modal="confirm-delete-modal" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-modal-message">هل أنت متأكد من رغبتك في حذف هذا المشروع نهائياً من الخزنة المشفرة؟ لا يمكن التراجع عن هذا الإجراء.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="confirm-delete-modal">تراجع</button>
+        <button type="button" id="execute-delete-btn" class="btn btn-danger">نعم، احذف نهائياً</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: تغيير كلمة مرور Firebase وإعادة تشفير الخزنة تلقائياً -->
+  <div id="change-password-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="change-pwd-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="change-pwd-title">تغيير كلمة مرور الحساب (Firebase Auth)</h3>
+        <button type="button" class="modal-close" data-close-modal="change-password-modal" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="change-password-form" class="modal-body" novalidate>
+        <div class="info-callout">
+          عند تغيير كلمة المرور، سيتم تحديثها في <strong>Firebase Authentication</strong> وإعادة تشفير جميع مشاريعك وبيانات عملائك تلقائياً بالمفتاح الجديد دون فقدان أي بيانات.
+        </div>
+
+        <div class="form-group">
+          <label for="current-pwd-verify">كلمة المرور الحالية <span class="required">*</span></label>
+          <input type="password" id="current-pwd-verify" dir="ltr" required />
+        </div>
+
+        <div class="form-group">
+          <label for="new-pwd-input">كلمة المرور الجديدة (6 أحرف على الأقل) <span class="required">*</span></label>
+          <input type="password" id="new-pwd-input" dir="ltr" minlength="6" required />
+        </div>
+
+        <div class="form-group">
+          <label for="confirm-new-pwd-input">تأكيد كلمة المرور الجديدة <span class="required">*</span></label>
+          <input type="password" id="confirm-new-pwd-input" dir="ltr" minlength="6" required />
+        </div>
+
+        <div id="change-pwd-error" class="error-banner hidden"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="change-password-modal">إلغاء</button>
+          <button type="submit" id="save-new-pwd-btn" class="btn btn-primary">تحديث كلمة المرور وإعادة التشفير</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- حاوية الإشعارات المنبثقة (Toast Notifications) -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- تحميل الوحدات البرمجية كـ ES Modules للربط المباشر مع Firebase SDK -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
